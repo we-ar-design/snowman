@@ -1,1 +1,1 @@
-{ "name": "snowman", "version": "0.1.0", "description": "입력창 위에 눈이 쌓이고, 굴려서 눈사람을 만들 수 있어요", "types": "./types/index.d.ts" }
+{ "name": "snowman", "version": "0.1.1", "description": "입력창 위에 눈이 쌓이고, 굴려서 눈사람을 만들 수 있어요", "types": "./types/index.d.ts" }

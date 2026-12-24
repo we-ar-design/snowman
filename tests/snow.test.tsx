@@ -60,3 +60,35 @@ test('/snow off takes the snow away and /snow brings it back', async ($, on) => 
   await run('')
   expect(await isSnowing()).toBe(true)
 })
+
+// The app refuses a drawing of more than 100,000 characters.
+for (const columns of [100, 160, 240, 400]) {
+  test(`a full field stays well under the drawing limit at ${columns} columns`, async $ => {
+    const ui = await $.ui.mount(BAND)
+    const IN = { in: 'snow-0' } as const
+    await ui.resize({ columns, rows: 5, ...IN })
+    let most = 0
+    const measure = async () => {
+      const all = await ui.findAll({ type: 'Box', ...IN })
+      expect(all.length).toBeGreaterThan(5)
+      const size = all.slice(1).reduce((n, b) => n + JSON.stringify({ type: b.type, props: b.props }).length + 1, 0)
+      most = Math.max(most, size)
+    }
+    await ui.advance(200)
+    await measure()
+    for (let i = 0; i < 8; i += 1) {
+      const from = Math.floor((columns * (i + 0.1)) / 8)
+      const to = Math.floor((columns * (i + 0.9)) / 8)
+      await ui.pointer({ type: 'down', x: from, y: 4, button: 'left', ...IN })
+      for (let x = from; x <= to; x += 3) await ui.pointer({ type: 'move', x, y: 4, button: 'left', ...IN })
+      if (i % 2 === 1) await ui.pointer({ type: 'move', x: Math.floor((columns * (i - 0.1)) / 8), y: 0, button: 'left', ...IN })
+      await ui.pointer({ type: 'up', x: to, y: 4, button: 'left', ...IN })
+      await ui.advance(700)
+      await measure()
+    }
+    await ui.advance(20000)
+    await measure()
+    if (most > 85000) throw new Error(`drawing reached ${most} characters`)
+    await ui.unmount()
+  })
+}

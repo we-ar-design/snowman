@@ -21,9 +21,14 @@ const PER_COLUMN = 2
 const RESIDUE = 0.05
 const DEEPEST = 0.75
 const MOST_BALLS = 8
+// The app refuses a drawing of more than 100,000 characters, and a Box is
+// about 130 of them. These keep the fullest field well under that.
+const MOST_SLOPES = 120
+const MOST_SLICES = 150
 const LIGHT = '#f6f9fd'
 const SHADE = '#c9d6e6'
 
+const round = (n: number) => Math.round(n * 100) / 100
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
 
 const makeWorld = (columns: number, rows: number, aspect: number): World => ({
@@ -208,11 +213,12 @@ const Snow: ClientModule<Props, { w: World }> = (props, surface) => {
   w.aspect = props.aspect
 
   const bit = (x: number, y: number, width: number, height: number, color: string): RenderElement => (
-    <Box position="absolute" left={x} top={y} width={width} height={height} backgroundColor={color} />
+    <Box position="absolute" left={round(x)} top={round(y)} width={round(width)} height={round(height)} backgroundColor={color} />
   )
 
+  const finest = clamp(Math.floor(MOST_SLICES / Math.max(1, w.balls.length)), 12, 22)
   const disc = (x: number, y: number, r: number, color: string) => {
-    const n = Math.max(6, Math.ceil(r * 20))
+    const n = clamp(Math.ceil(r * 20), 4, finest)
     const tall = (2 * r) / n
     return Array.from({ length: n }, (_, i) => {
       const dy = -r + tall * (i + 0.5)
@@ -221,19 +227,22 @@ const Snow: ClientModule<Props, { w: World }> = (props, surface) => {
     })
   }
 
+  // At most MOST_SLOPES pieces however wide the window is, equal neighbors as one.
   const ground: RenderElement[] = []
+  const each = Math.max(1, Math.ceil(w.snow.length / MOST_SLOPES))
+  const depthOf = (i: number) => {
+    const part = w.snow.slice(i, i + each)
+    return Math.round((part.reduce((sum, d) => sum + d, 0) / part.length) * 25) / 25
+  }
   for (let i = 0; i < w.snow.length; ) {
-    const depth = Math.round((w.snow[i] ?? 0) * 25) / 25
-    let end = i + 1
-    while (end < w.snow.length && Math.round((w.snow[end] ?? 0) * 25) / 25 === depth) end += 1
+    const depth = depthOf(i)
+    let end = i + each
+    while (end < w.snow.length && depthOf(end) === depth) end += each
     const left = i / PER_COLUMN
-    const wide = Math.min(columns, end / PER_COLUMN) - left
-    if (depth > 0) {
-      ground.push(bit(left, rows - depth, wide, depth, LIGHT))
-      ground.push(bit(left, rows - Math.min(depth, 0.09), wide, Math.min(depth, 0.09), SHADE))
-    }
+    if (depth > 0) ground.push(bit(left, rows - depth, Math.min(columns, end / PER_COLUMN) - left, depth, LIGHT))
     i = end
   }
+  ground.push(bit(0, rows - 0.07, columns, 0.07, SHADE))
 
   // The top ball of a stack is the head; the one it sits on has the arms.
   const dressed = w.balls.flatMap(b => {
@@ -243,9 +252,9 @@ const Snow: ClientModule<Props, { w: World }> = (props, surface) => {
     const parts: RenderElement[] = []
     if (rider && !riderOf(w, rider.id)) {
       for (const side of [-1, 1]) {
-        for (let i = 0; i < 12; i += 1) {
-          const out = b.r * 0.85 + i * 0.06
-          parts.push(bit(b.x + side * out * a - 0.1, b.y - b.r * 0.15 - i * 0.05, 0.26, 0.09, '#8a5a3c'))
+        for (let i = 0; i < 8; i += 1) {
+          const out = b.r * 0.85 + i * 0.09
+          parts.push(bit(b.x + side * out * a - 0.1, b.y - b.r * 0.15 - i * 0.075, 0.32, 0.12, '#8a5a3c'))
         }
         parts.push(bit(b.x + side * (b.r * 0.85 + 0.6) * a - 0.1, b.y - b.r * 0.15 - 0.72, 0.2, 0.24, '#8a5a3c'))
       }
